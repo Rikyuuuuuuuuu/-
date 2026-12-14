@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音楽診断</title>
+<style>
+:root{--bg:#dfe8f5;--ink:#172554;--card:#fff;--hot:#e8457c;--label:#ffd23f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#10183a;--ink:#eef2ff;--card:#1c2756;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Maru Gothic ProN","BIZ UDPGothic",Meiryo,sans-serif;line-height:1.7}
+main{max-width:520px;margin:auto;padding:32px 20px}
+h1{font-size:2rem;margin:0}
+.disc{width:150px;height:150px;border-radius:50%;margin:24px auto;background:radial-gradient(circle,var(--bg) 0 5px,var(--label) 6px 32px,transparent 33px),repeating-radial-gradient(circle,#111 0 3px,#333 4px);transition:transform .6s}
+button,.song{display:block;width:100%;margin:12px 0;padding:14px 18px;border:2px solid var(--ink);border-radius:14px;background:var(--card);color:var(--ink);font:inherit;text-align:left;text-decoration:none}
+button,a.song{cursor:pointer}
+button:hover,a.song:hover{border-color:var(--hot)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.song small{display:block}
+@media(prefers-reduced-motion:reduce){.disc{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>音楽診断</h1>
+<div class="disc" id="disc" aria-hidden="true"></div>
+<div id="app" aria-live="polite"></div>
+</main>
+<script>
+// [曲名, アーティスト, ...タグ]
+// タグ: ジャンル=pop rock hiphop dance chill / up=明るい calm=穏やか deep=しみる / move=外出・運動 home=家 night=夜 / fast mid slow / ja en
+const songs = [
+  ["怪獣の花唄","Vaundy","up","move","fast","ja","rock"],
+  ["ダンスホール","Mrs. GREEN APPLE","up","move","mid","ja","pop"],
+  ["新宝島","サカナクション","up","move","fast","ja","rock"],
+  ["きらり","藤井 風","up","move","mid","ja","pop"],
+  ["マリーゴールド","あいみょん","calm","home","mid","ja","pop"],
+  ["空も飛べるはず","スピッツ","calm","home","mid","ja","rock"],
+  ["白日","King Gnu","deep","night","mid","ja","rock"],
+  ["First Love","宇多田ヒカル","deep","night","slow","ja","chill"],
+  ["水平線","back number","deep","home","slow","ja","pop"],
+  ["Don't Stop Me Now","Queen","up","move","fast","en","rock"],
+  ["Uptown Funk","Mark Ronson ft. Bruno Mars","up","move","mid","en","dance"],
+  ["Get Lucky","Daft Punk","up","night","mid","en","dance"],
+  ["Don't Know Why","Norah Jones","calm","home","slow","en","chill"],
+  ["Yellow","Coldplay","calm","night","mid","en","rock"],
+  ["ocean eyes","Billie Eilish","deep","night","slow","en","chill"],
+  ["Don't Look Back in Anger","Oasis","deep","home","mid","en","rock"],
+  ["Bang Bang","K'naan ft. Adam Levine","up","move","mid","en","hiphop"],
+  ["Wavin' Flag","K'naan","up","move","mid","en","hiphop"],
+  ["Stereo Hearts","Gym Class Heroes ft. Adam Levine","up","move","mid","en","hiphop"],
+  ["Nothin' on You","B.o.B ft. Bruno Mars","calm","home","mid","en","hiphop"],
+  ["Billionaire","Travie McCoy ft. Bruno Mars","calm","move","mid","en","hiphop"],
+  ["I'm Yours","Jason Mraz","calm","home","mid","en","pop"],
+  ["Three Little Birds","Bob Marley & The Wailers","calm","home","slow","en","chill"],
+  ["Bling-Bang-Bang-Born","Creepy Nuts","up","move","fast","ja","hiphop"],
+  ["楽園ベイベー","RIP SLYME","up","move","mid","ja","hiphop"]
+];
+
+// 選択肢は [表示する文, 加点するタグ]
+const questions = [
+  ["今の気分は？",[["元気いっぱい","up"],["のんびりしたい","calm"],["ちょっと感傷的","deep"],["テンションを上げたい","fast"]]],
+  ["どこで聴く？",[["通勤・通学や運動中","move"],["ドライブ","move"],["家でくつろぎながら","home"],["夜、ひとりの時間に","night"]]],
+  ["どんなノリが好き？",[["ラップやヒップホップ","hiphop"],["バンドサウンド","rock"],["踊れるビート","dance"],["王道ポップス","pop"],["おしゃれで落ち着いた曲","chill"]]],
+  ["好きなテンポは？",[["速め","fast"],["ほどよく","mid"],["ゆったり","slow"]]],
+  ["歌詞の言語は？",[["日本語がいい","ja"],["英語がいい","en"],["どちらでも",""]]],
+  ["理想の休日は？",[["友だちと出かける","up"],["カフェで読書","calm"],["映画を観て余韻にひたる","deep"]]]
+];
+
+const app = document.getElementById("app");
+const disc = document.getElementById("disc");
+let answers = [];
+
+function add(tag, text, parent = app) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+
+function recommend() {
+  return songs
+    .map(song => ({
+      song,
+      score: answers.reduce((n, tag) => n + (song.includes(tag, 2) ? (tag === song[6] ? 3 : 1) : 0), 0),
+      tie: Math.random() // 同点はランダム
+    }))
+    .sort((a, b) => b.score - a.score || a.tie - b.tie)
+    .slice(0, 3)
+    .map(x => x.song);
+}
+
+function render() {
+  app.textContent = "";
+  disc.style.transform = `rotate(${answers.length * 60}deg)`;
+  const q = questions[answers.length];
+  if (q) {
+    add("p", `${answers.length + 1} / ${questions.length}`);
+    add("h2", q[0]);
+    q[1].forEach(([label, tag]) => {
+      add("button", label).onclick = () => { answers.push(tag); render(); };
+    });
+    if (answers.length) add("button", "前の質問に戻る").onclick = () => { answers.pop(); render(); };
+  } else {
+    add("h2", "あなたへのおすすめ");
+    recommend().forEach(([title, artist]) => {
+      const a = add("a", "");
+      a.className = "song";
+      a.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(`${title} ${artist}`);
+      a.target = "_blank";
+      a.rel = "noopener";
+      add("strong", title, a);
+      add("small", `${artist}（YouTubeで探す）`, a);
+    });
+    add("button", "もう一度診断する").onclick = () => { answers = []; render(); };
+  }
+}
+render();
+</script>
+</body>
+</html>
